@@ -327,8 +327,7 @@ function App() {
                 </div>
               </div>
               <div className="deployment-hint">
-                EC2 port 8080 stays private. Jenkins also uses local port 8080, so this demo tunnel uses 8081 instead.
-                <code>ssh -i D:\aws-keys\automated-server-monitoring-key.pem -N -L 8081:127.0.0.1:8080 ubuntu@15.135.200.112</code>
+                EC2 port 8080 stays private. Open-app links use a local SSH tunnel on port 8081; run start-dashboard.bat to start and verify it.
               </div>
               <div className="upload-deploy-panel">
                 <div className="upload-deploy-copy">

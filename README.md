@@ -171,9 +171,9 @@ Run `start-dashboard.bat` from Explorer or PowerShell. It starts/reuses:
 
 - FastAPI at `http://127.0.0.1:8001`
 - Vite dashboard at `http://localhost:3000`
-- SSH tunnel at `http://localhost:8081` to EC2's private port `8080`
+- SSH tunnel at `http://localhost:8081` to EC2's private port `8080`; it reads `EC2_HOST`, `EC2_USER`, and `SSH_KEY_PATH` from `.env` and verifies that the EC2 site responds
 
-The script checks ports before starting services to avoid duplicate listeners. The tunnel requires the configured SSH key and an available local port `8081`.
+The script checks ports before starting services to avoid duplicate listeners. The tunnel requires the configured SSH key, SSH access to EC2, Nginx responding on EC2 port `8080`, and an available local port `8081`. The launcher reports a warning if the tunnel cannot be verified.
 
 The browser dashboard and API can run without the tunnel, but the **Open app** links need it. Port `8081` is used locally because port `8080` may already be occupied by Jenkins and the EC2 app port is kept private.
 
@@ -187,7 +187,7 @@ Manual startup:
 npm run dev
 
 # Terminal 3, if the SSH tunnel is not already running
-ssh -i D:\aws-keys\automated-server-monitoring-key.pem -N -L 127.0.0.1:8081:127.0.0.1:8080 ubuntu@15.135.200.112
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\deployment\start-app-tunnel.ps1
 ```
 
 Open the dashboard at `http://localhost:3000` and API docs at `http://127.0.0.1:8001/docs`.
@@ -376,7 +376,7 @@ Services:
 
 The backend container mounts the SSH key read-only at `/run/secrets/ec2.pem`. The API port is bound to loopback; do not expose it publicly. The frontend is a static production build served by Nginx inside its container.
 
-Compose port mappings are loopback-only: backend container port `8000` is published as host port `8001`, frontend container port `80` as host port `3000`, and the optional dummy site as host port `8082`. Docker Compose does not create the EC2 SSH tunnel; run the local tunnel separately if using an app's local link.
+Compose port mappings are loopback-only: backend container port `8000` is published as host port `8001`, frontend container port `80` as host port `3000`, and the optional dummy site as host port `8082`. Docker Compose does not create the EC2 SSH tunnel; run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\deployment\start-app-tunnel.ps1` from the repository root if using an app's local link.
 
 Stop the stack with:
 
@@ -426,7 +426,7 @@ The frontend package currently defines `dev`, `build`, and `preview` scripts. Th
 - **Upload returns 400:** use a single `.html` file, ensure it contains an HTML document, remove unsupported path characters, and keep it within 256 KB.
 - **Upload fails during Puppet apply:** check passwordless `sudo -n` access, Puppet connectivity to its server, and the API detail/log for the failed command. On EC2, inspect `sudo journalctl -u puppet -n 50 --no-pager`.
 - **App card says CHECK FAILED:** inspect the app route from EC2 with `curl -i http://127.0.0.1:8080/apps/<unique-upload-id>/`, then check `sudo tail -n 50 /var/log/nginx/error.log` and the Puppet/Nginx service state.
-- **Open link does not load:** ensure the local SSH tunnel is listening on `8081`; use `Get-NetTCPConnection -LocalPort 8081 -State Listen` on Windows. The direct EC2 `8080` address is private by design.
+- **Open link does not load:** run `start-dashboard.bat` or `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\deployment\start-app-tunnel.ps1`. The script verifies `http://localhost:8081/` and reports SSH/key/network failures. Confirm `EC2_HOST`, `EC2_USER`, and `SSH_KEY_PATH` in `.env`, that EC2 Nginx is running on port `8080`, and that no other process occupies local port `8081`. The direct EC2 `8080` address is private by design.
 - **Puppet agent is inactive:** run `sudo systemctl enable --now puppet` on EC2, then verify with `systemctl is-active puppet`.
 - **Nagios reports invalid configuration:** run `sudo nagios4 -v /etc/nagios4/nagios.cfg`; check that `/usr/lib/nagios/plugins/check_http` exists and that the Nginx route responds locally.
 - **Nagios check has not changed yet:** confirm Nagios configuration validation/reload succeeded, then wait for the next check and refresh the dashboard. Read the latest state from `/var/lib/nagios4/status.dat`.

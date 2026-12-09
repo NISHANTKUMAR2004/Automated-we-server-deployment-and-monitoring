@@ -4,10 +4,6 @@ cd /d "%~dp0"
 
 set "API_URL=http://127.0.0.1:8001"
 set "WEB_URL=http://localhost:3000"
-set "EC2_HOST=15.135.200.112"
-set "EC2_USER=ubuntu"
-set "SSH_KEY_PATH=D:\aws-keys\automated-server-monitoring-key.pem"
-
 if not exist ".venv\Scripts\python.exe" (
     echo ERROR: Python virtual environment is missing.
     echo Create it and install backend\requirements.txt first.
@@ -53,12 +49,11 @@ if errorlevel 1 (
     echo Dashboard is already running on port 3000; reusing it.
 )
 
-powershell -NoProfile -Command "if (Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue) { exit 1 } else { exit 0 }"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\deployment\start-app-tunnel.ps1"
 if errorlevel 1 (
-    echo Application SSH tunnel is already listening on port 8081.
-) else (
-    echo Starting application SSH tunnel on port 8081...
-    start "Application Tunnel - port 8081" /D "%~dp0" ssh -i "%SSH_KEY_PATH%" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -N -L 127.0.0.1:8081:127.0.0.1:8080 %EC2_USER%@%EC2_HOST%
+    echo.
+    echo WARNING: The dashboard will open, but deployed-app links will not work until the SSH tunnel is fixed.
+    echo Check EC2_HOST, EC2_USER, and SSH_KEY_PATH in .env and confirm SSH/Nginx access.
 )
 
 timeout /t 3 /nobreak >nul
